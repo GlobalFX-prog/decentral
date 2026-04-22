@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decentral Energy — Cashflow Command Centre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sun: #FBAE19;
+    --sun-dim: rgba(251,174,25,0.15);
+    --sun-mid: rgba(251,174,25,0.4);
+    --deep: #10171F;
+    --deep2: #161E28;
+    --deep3: #1C2533;
+    --cloud: #8391A3;
+    --silver: #DCE1E8;
+    --white: #FFFFFF;
+    --critical: #E84040;
+    --critical-bg: rgba(232,64,64,0.12);
+    --warning: #F59E0B;
+    --warning-bg: rgba(245,158,11,0.12);
+    --okay: #22C55E;
+    --okay-bg: rgba(34,197,94,0.12);
+    --border: rgba(131,145,163,0.18);
+    --card: rgba(22,30,40,0.85);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--deep);
+    color: var(--white);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Hex background pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='92' viewBox='0 0 80 92'%3E%3Cpolygon points='40,2 78,22 78,62 40,82 2,62 2,22' fill='none' stroke='rgba(131,145,163,0.04)' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 80px 92px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(16,23,31,0.96);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-hex { display:flex; gap:2px; flex-wrap:wrap; width:28px; }
+  .logo-hex span {
+    width:7px; height:7px;
+    background: var(--sun);
+    clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+    display:inline-block;
+  }
+  .logo-text { font-size:15px; font-weight:700; letter-spacing:0.5px; }
+  .logo-text span { color:var(--sun); }
+  .header-right { display:flex; align-items:center; gap:20px; }
+  .week-badge {
+    background: var(--sun-dim);
+    border: 1px solid var(--sun-mid);
+    color: var(--sun);
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 11px; font-weight:600; letter-spacing:0.8px; text-transform:uppercase;
+  }
+
+  /* ── ALERTS ── */
+  .alerts-bar {
+    position: relative; z-index: 10;
+    padding: 0 32px;
+  }
+  .alert-item {
+    display:flex; align-items:center; gap:10px;
+    padding: 10px 16px; margin: 8px 0;
+    border-radius: 8px; font-size:13px; font-weight:500;
+    border-left: 3px solid;
+  }
+  .alert-item.critical { background:var(--critical-bg); border-color:var(--critical); color:#fca5a5; }
+  .alert-item.warning { background:var(--warning-bg); border-color:var(--warning); color:#fcd34d; }
+  .alert-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .alert-item.critical .alert-dot { background:var(--critical); }
+  .alert-item.warning .alert-dot { background:var(--warning); }
+
+  /* ── TABS ── */
+  .tabs-wrap {
+    position: relative; z-index: 10;
+    padding: 16px 32px 0;
+    display:flex; gap:4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: transparent;
+    border: none; cursor: pointer;
+    color: var(--cloud);
+    font-family: inherit; font-size:13px; font-weight:600;
+    padding: 10px 20px; border-radius:8px 8px 0 0;
+    transition: all 0.2s; letter-spacing:0.3px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tab-btn:hover { color:var(--white); background:rgba(255,255,255,0.04); }
+  .tab-btn.active { color:var(--sun); border-bottom-color:var(--sun); background:rgba(251,174,25,0.06); }
+
+  /* ── MAIN CONTENT ── */
+  .content {
+    position: relative; z-index: 10;
+    padding: 24px 32px;
+    max-width: 1600px; margin: 0 auto;
+  }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: rgba(251,174,25,0.3); }
+  .kpi-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, var(--sun), transparent);
+  }
+  .kpi-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--cloud); margin-bottom:8px; }
+  .kpi-value { font-size:22px; font-weight:700; line-height:1; margin-bottom:6px; white-space:nowrap; }
+  .kpi-value.positive { color:var(--okay); }
+  .kpi-value.negative { color:var(--critical); }
+  .kpi-value.neutral { color:var(--white); }
+  .kpi-sub { font-size:11px; color:var(--cloud); }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-size:13px; font-weight:700; text-transform:uppercase;
+    letter-spacing:1.2px; color:var(--cloud);
+    margin: 24px 0 14px; display:flex; align-items:center; gap:8px;
+  }
+  .section-title::before {
+    content:''; width:3px; height:14px;
+    background:var(--sun); border-radius:2px; display:inline-block;
+  }
+
+  /* ── CHART CONTAINERS ── */
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+  .chart-card {
+    background: var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:20px;
+  }
+  .chart-card.full { grid-column:1/-1; }
+  .chart-title { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.8px; color:var(--cloud); margin-bottom:16px; }
+  .chart-wrap { position:relative; height:240px; }
+
+  /* ── ENTITY TABLE ── */
+  .entity-table-wrap {
+    background: var(--card); border:1px solid var(--border);
+    border-radius:12px; overflow:hidden;
+  }
+  .entity-table {
+    width:100%; border-collapse:collapse;
+    font-size:13px;
+  }
+  .entity-table thead tr {
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--border);
+  }
+  .entity-table th {
+    padding: 12px 16px; text-align:left;
+    font-size:10px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.8px; color:var(--cloud); white-space:nowrap;
+  }
+  .entity-table th.right { text-align:right; }
+  .entity-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .entity-table tbody tr:last-child { border-bottom:none; }
+  .entity-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+  .entity-table td {
+    padding: 13px 16px; white-space:nowrap; vertical-align:middle;
+  }
+  .entity-table td.right { text-align:right; font-variant-numeric:tabular-nums; }
+  .entity-name { font-weight:600; font-size:13px; }
+  .entity-code {
+    font-size:10px; color:var(--sun); font-weight:700;
+    letter-spacing:0.5px; display:block; margin-bottom:2px;
+  }
+
+  .status-badge {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:3px 9px; border-radius:20px;
+    font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;
+  }
+  .status-badge.critical { background:var(--critical-bg); color:var(--critical); border:1px solid rgba(232,64,64,0.3); }
+  .status-badge.warning  { background:var(--warning-bg);  color:var(--warning);  border:1px solid rgba(245,158,11,0.3); }
+  .status-badge.okay     { background:var(--okay-bg);     color:var(--okay);     border:1px solid rgba(34,197,94,0.3); }
+  .status-dot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+  .critical .status-dot { background:var(--critical); }
+  .warning  .status-dot { background:var(--warning); }
+  .okay     .status-dot { background:var(--okay); }
+
+  .runway-bar-wrap { display:flex; align-items:center; gap:8px; }
+  .runway-bar-bg {
+    width:60px; height:4px; background:rgba(255,255,255,0.1);
+    border-radius:2px; overflow:hidden;
+  }
+  .runway-bar-fill { height:100%; border-radius:2px; transition:width 0.5s ease; }
+
+  /* Value colors */
+  .val-pos { color: var(--okay); }
+  .val-neg { color: var(--critical); }
+  .val-neu { color: var(--white); }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius:12px;
+    padding: 40px; text-align:center;
+    background: rgba(22,30,40,0.5); cursor:pointer;
+    transition: all 0.2s; margin-bottom:24px;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--sun); background: var(--sun-dim);
+  }
+  .upload-zone svg { color: var(--sun); margin-bottom:12px; }
+  .upload-title { font-size:15px; font-weight:600; margin-bottom:6px; }
+  .upload-sub { font-size:12px; color:var(--cloud); }
+  .upload-btn {
+    display:inline-block; margin-top:16px;
+    background:var(--sun); color:var(--deep);
+    padding:10px 24px; border-radius:8px;
+    font-weight:700; font-size:13px; cursor:pointer;
+    transition: opacity 0.2s; border:none; font-family:inherit;
+  }
+  .upload-btn:hover { opacity:0.85; }
+
+  .progress-bar {
+    height:3px; background:var(--border); border-radius:2px;
+    overflow:hidden; margin-top:16px; display:none;
+  }
+  .progress-fill {
+    height:100%; background:var(--sun);
+    border-radius:2px; transition:width 0.3s;
+    animation: progress-anim 1.2s ease-in-out forwards;
+  }
+  @keyframes progress-anim { from{width:0%} to{width:100%} }
+
+  /* ── SUPABASE CONFIG ── */
+  .config-section {
+    background: var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:20px; margin-bottom:20px;
+  }
+  .config-title { font-size:13px; font-weight:700; margin-bottom:14px; color:var(--sun); }
+  .config-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  .form-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.8px; color:var(--cloud); }
+  .form-input {
+    background: rgba(255,255,255,0.05); border:1px solid var(--border);
+    color:var(--white); padding:10px 12px; border-radius:8px;
+    font-family:inherit; font-size:13px; transition:border-color 0.2s;
+  }
+  .form-input:focus { outline:none; border-color:var(--sun); }
+  .form-input::placeholder { color:var(--cloud); }
+
+  .save-btn {
+    background:var(--sun); color:var(--deep);
+    border:none; padding:10px 20px; border-radius:8px;
+    font-weight:700; font-size:13px; cursor:pointer;
+    font-family:inherit; margin-top:8px; transition:opacity 0.2s;
+  }
+  .save-btn:hover { opacity:0.85; }
+
+  /* ── FUTUREGROWTH TAB ── */
+  .coming-soon {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:300px; gap:16px; text-align:center;
+  }
+  .coming-soon-icon {
+    width:72px; height:72px; background:var(--sun-dim);
+    border:1px solid var(--sun-mid); border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .coming-soon h2 { font-size:20px; font-weight:700; }
+  .coming-soon p { color:var(--cloud); font-size:14px; max-width:360px; }
+
+  .sql-box {
+    background:rgba(0,0,0,0.4); border:1px solid var(--border);
+    border-radius:8px; padding:16px; font-family:monospace;
+    font-size:11px; color:#86efac; line-height:1.7; overflow-x:auto;
+    white-space:pre; margin-top:12px;
+  }
+  .copy-btn {
+    background: rgba(255,255,255,0.07); border:1px solid var(--border);
+    color:var(--white); padding:6px 14px; border-radius:6px;
+    font-size:11px; font-weight:600; cursor:pointer; font-family:inherit;
+    transition: background 0.2s;
+  }
+  .copy-btn:hover { background:rgba(255,255,255,0.12); }
+
+  .toast {
+    position:fixed; bottom:24px; right:24px; z-index:9999;
+    background:var(--deep3); border:1px solid var(--sun-mid);
+    color:var(--white); padding:12px 20px; border-radius:8px;
+    font-size:13px; font-weight:500; opacity:0;
+    transform:translateY(10px); pointer-events:none;
+    transition: all 0.3s;
+  }
+  .toast.show { opacity:1; transform:translateY(0); }
+
+  .upload-status {
+    padding:12px 16px; border-radius:8px; font-size:13px;
+    font-weight:500; margin-top:12px; display:none;
+  }
+  .upload-status.success { background:rgba(34,197,94,0.12); color:#86efac; border:1px solid rgba(34,197,94,0.2); }
+  .upload-status.error { background:var(--critical-bg); color:#fca5a5; border:1px solid rgba(232,64,64,0.2); }
+
+  /* Entity cards (Micro view) */
+  .entity-mini-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr));
+    gap:12px; margin-top:16px;
+  }
+  .entity-mini-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:10px; padding:16px;
+    transition: border-color 0.2s;
+  }
+  .entity-mini-card:hover { border-color: rgba(251,174,25,0.2); }
+  .entity-mini-card.critical { border-left:3px solid var(--critical); }
+  .entity-mini-card.warning { border-left:3px solid var(--warning); }
+  .entity-mini-card.okay { border-left:3px solid var(--okay); }
+  .entity-mini-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+  .entity-mini-metrics { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .entity-mini-metric { }
+  .entity-mini-metric-label { font-size:10px; color:var(--cloud); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:2px; }
+  .entity-mini-metric-val { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+
+  /* Scroll to top of each tab smoothly */
+  @media(max-width:768px) {
+    .content { padding:16px; }
+    .charts-grid { grid-template-columns:1fr; }
+    .header { padding:0 16px; }
+    .tabs-wrap { padding:12px 16px 0; gap:2px; overflow-x:auto; }
+    .tab-btn { padding:8px 12px; font-size:12px; }
+    .kpi-grid { grid-template-columns:1fr 1fr; }
+    .config-grid { grid-template-columns:1fr; }
+    .entity-table th:nth-child(n+5), .entity-table td:nth-child(n+5) { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-hex">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+    <div class="logo-text">decentral <span>ENERGY</span></div>
+  </div>
+  <div class="header-right">
+    <div class="week-badge" id="weekBadge">W/E 27 Apr 2026</div>
+  </div>
+</header>
+
+<!-- ═══ ALERTS BAR ═══ -->
+<div class="alerts-bar" id="alertsBar"></div>
+
+<!-- ═══ TABS ═══ -->
+<div class="tabs-wrap">
+  <button class="tab-btn active" onclick="switchTab('macro')">⬡ Macro View</button>
+  <button class="tab-btn" onclick="switchTab('micro')">◎ Micro View</button>
+  <button class="tab-btn" onclick="switchTab('entity')">▦ Entity Command</button>
+  <button class="tab-btn" onclick="switchTab('futuregrowth')">⟡ Futuregrowth</button>
+  <button class="tab-btn" onclick="switchTab('upload')">↑ Upload Data</button>
+</div>
+
+<!-- ═══ CONTENT ═══ -->
+<div class="content">
+
+  <!-- ── TAB 1: MACRO ── -->
+  <div id="tab-macro" class="tab-pane active">
+    <div class="kpi-grid" id="macroKpis"></div>
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Group Closing Balance — FY26 Forecast to Feb 2027</div>
+        <div class="chart-wrap"><canvas id="chartFY"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Weekly Cash Movement (Last 12 Weeks)</div>
+        <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Inflow vs Outflow by Week</div>
+        <div class="chart-wrap"><canvas id="chartFlow"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 2: MICRO ── -->
+  <div id="tab-micro" class="tab-pane">
+    <div class="kpi-grid" id="microKpis"></div>
+    <div class="section-title">This Week's Entity Snapshot</div>
+    <div class="entity-mini-grid" id="entityMiniCards"></div>
+  </div>
+
+  <!-- ── TAB 3: ENTITY COMMAND ── -->
+  <div id="tab-entity" class="tab-pane">
+    <div class="section-title">All Entities — Sorted by Risk</div>
+    <div class="entity-table-wrap">
+      <table class="entity-table">
+        <thead>
+          <tr>
+            <th>Entity</th>
+            <th class="right">Opening</th>
+            <th class="right">Inflow</th>
+            <th class="right">Capex</th>
+            <th class="right">Opex</th>
+            <th class="right">Closing</th>
+            <th class="right">Runway (wks)</th>
+            <th class="right">FY Closing</th>
+            <th class="right">FY Runway</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="entityTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── TAB 4: FUTUREGROWTH ── -->
+  <div id="tab-futuregrowth" class="tab-pane">
+    <div class="coming-soon">
+      <div class="coming-soon-icon">
+        <svg width="32" height="32" fill="none" stroke="#FBAE19" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <h2>Futuregrowth Loan Facility</h2>
+      <p>Structured debt modelling integration in development. This tab will overlay debt drawdowns, interest accrual, capital repayments, and net cash position against operating cashflow.</p>
+    </div>
+  </div>
+
+  <!-- ── TAB 5: UPLOAD ── -->
+  <div id="tab-upload" class="tab-pane">
+
+    <div class="config-section">
+      <div class="config-title">⚙ Supabase Configuration</div>
+      <div class="config-grid">
+        <div class="form-group">
+          <label class="form-label">Project URL</label>
+          <input class="form-input" id="sbUrl" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Anon Key</label>
+          <input class="form-input" id="sbKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
+        </div>
+      </div>
+      <button class="save-btn" onclick="saveConfig()">Save Configuration</button>
+    </div>
+
+    <div
+      class="upload-zone"
+      id="uploadZone"
+      ondragover="dragOver(event)"
+      ondragleave="dragLeave(event)"
+      ondrop="dropFile(event)"
+      onclick="document.getElementById('fileInput').click()"
+    >
+      <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      <div class="upload-title">Drop your Excel cashflow file here</div>
+      <div class="upload-sub">Supports GroupCashflowForecast_FY26_V2.xlsx and compatible formats</div>
+      <button class="upload-btn" onclick="event.stopPropagation()">Browse File</button>
+      <div class="progress-bar" id="progressBar"><div class="progress-fill"></div></div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="handleFile(event)">
+    <div class="upload-status" id="uploadStatus"></div>
+
+    <div class="section-title" style="margin-top:28px">Supabase SQL Setup</div>
+    <div class="config-section">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:12px; color:var(--cloud);">Copy and paste this SQL into your Supabase SQL Editor to create the required tables:</div>
+        <button class="copy-btn" onclick="copySQL()">Copy SQL</button>
+      </div>
+      <div class="sql-box" id="sqlBox">-- ══════════════════════════════════════════
+-- Decentral Energy Cashflow Dashboard
+-- Run this in Supabase SQL Editor
+-- ══════════════════════════════════════════
+
+-- 1. File upload tracking
+CREATE TABLE IF NOT EXISTS cashflow_uploads (
+  id           uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  filename     text NOT NULL,
+  uploaded_at  timestamptz DEFAULT now(),
+  current_week date,
+  fy_end_date  date,
+  storage_path text
+);
+
+-- 2. KPI snapshots (group level)
+CREATE TABLE IF NOT EXISTS cashflow_kpis (
+  id           uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  upload_id    uuid REFERENCES cashflow_uploads(id) ON DELETE CASCADE,
+  week_date    date NOT NULL,
+  opening      numeric(18,2),
+  inflow       numeric(18,2),
+  capex        numeric(18,2),
+  opex         numeric(18,2),
+  closing      numeric(18,2),
+  fy_closing   numeric(18,2),
+  fy_inflow    numeric(18,2),
+  fy_capex     numeric(18,2),
+  fy_opex      numeric(18,2),
+  weeks_remaining integer,
+  created_at   timestamptz DEFAULT now()
+);
+
+-- 3. Entity-level cashflow data
+CREATE TABLE IF NOT EXISTS cashflow_entities (
+  id           uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  upload_id    uuid REFERENCES cashflow_uploads(id) ON DELETE CASCADE,
+  week_date    date NOT NULL,
+  entity_code  text NOT NULL,
+  entity_name  text NOT NULL,
+  opening      numeric(18,2),
+  inflow       numeric(18,2),
+  capex        numeric(18,2),
+  opex         numeric(18,2),
+  closing      numeric(18,2),
+  fy_closing   numeric(18,2),
+  runway_weeks numeric(8,1),
+  fy_runway    numeric(8,1),
+  status       text CHECK (status IN ('CRITICAL','WARNING','OKAY')),
+  created_at   timestamptz DEFAULT now()
+);
+
+-- 4. Weekly chart time-series
+CREATE TABLE IF NOT EXISTS cashflow_weekly (
+  id           uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  upload_id    uuid REFERENCES cashflow_uploads(id) ON DELETE CASCADE,
+  week_date    date NOT NULL,
+  group_closing numeric(18,2),
+  group_inflow  numeric(18,2),
+  group_capex   numeric(18,2),
+  group_opex    numeric(18,2),
+  created_at    timestamptz DEFAULT now()
+);
+
+-- 5. Storage bucket (run separately if needed)
+-- INSERT INTO storage.buckets (id, name, public)
+-- VALUES ('cashflow-files', 'cashflow-files', false)
+-- ON CONFLICT DO NOTHING;
+
+-- 6. Row Level Security (enable as needed)
+-- ALTER TABLE cashflow_uploads  ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cashflow_kpis     ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cashflow_entities ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cashflow_weekly   ENABLE ROW LEVEL SECURITY;
+
+-- 7. Index for fast queries
+CREATE INDEX IF NOT EXISTS idx_entities_week ON cashflow_entities(week_date);
+CREATE INDEX IF NOT EXISTS idx_entities_code ON cashflow_entities(entity_code);
+CREATE INDEX IF NOT EXISTS idx_weekly_date   ON cashflow_weekly(week_date);
+
+-- Done! Your Decentral Energy dashboard tables are ready.
+</div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// EMBEDDED DATA (parsed from GroupCashflowForecast_FY26_V2)
+// ══════════════════════════════════════════════════════════
+const DASHBOARD_DATA = {
+  current_week: "27 Apr 2026",
+  fy_end: "22 Feb 2027",
+  weeks_remaining: 44,
+  group: {
+    opening:    15160522.81,
+    inflow:     0,
+    capex:      -1707939.23,
+    opex:       -3107939.23,
+    closing:    12432583.58,
+    fy_closing: -12901059.74,
+    fy_inflow:  0,
+    fy_capex:   -26001582.55,
+    fy_opex:    -28441582.55
+  },
+  entities: [
+    { code:"DP9",  name:"Decentral Projects Nine",     opening:-10703955.60, inflow:0, capex:-1267939.23, opex:0,         closing:-11971894.83, runway:0,   fy_runway:0,   fy_closing:-24751191.76, status:"CRITICAL" },
+    { code:"DP11", name:"Decentral Projects Eleven",   opening:-3688442.04,  inflow:0, capex:0,           opex:0,         closing:-3688442.04,  runway:0,   fy_runway:0,   fy_closing:-8288890.75,  status:"CRITICAL" },
+    { code:"Blockcentral", name:"Blockcentral",        opening:-675838.56,   inflow:0, capex:0,           opex:0,         closing:-675838.56,   runway:0,   fy_runway:0,   fy_closing:-7589736.25,  status:"CRITICAL" },
+    { code:"DVS",  name:"Decentral Vresthena Solar",   opening:4734406.25,   inflow:0, capex:-440000.00,  opex:-380000.00,closing:3274406.25,   runway:4.0, fy_runway:119.9,fy_closing:2234406.25,  status:"WARNING"  },
+    { code:"EDP",  name:"Eversolar Decentral Projects",opening:328758.94,    inflow:0, capex:0,           opex:0,         closing:328758.94,    runway:999, fy_runway:999, fy_closing:328758.94,    status:"OKAY"     },
+    { code:"DP5",  name:"Decentral Projects Five",     opening:1698202.93,   inflow:0, capex:0,           opex:0,         closing:1698202.93,   runway:999, fy_runway:999, fy_closing:1698202.93,   status:"OKAY"     },
+    { code:"DP8",  name:"Decentral Projects Eight",    opening:132184.80,    inflow:0, capex:0,           opex:0,         closing:132184.80,    runway:999, fy_runway:999, fy_closing:132184.80,    status:"OKAY"     },
+    { code:"DP10", name:"Decentral Projects Ten",      opening:1168583.99,   inflow:0, capex:0,           opex:0,         closing:1168583.99,   runway:999, fy_runway:999, fy_closing:1168583.99,   status:"OKAY"     },
+    { code:"DP12", name:"Decentral Projects Twelve",   opening:17690.28,     inflow:0, capex:0,           opex:0,         closing:17690.28,     runway:999, fy_runway:999, fy_closing:17690.28,     status:"OKAY"     },
+    { code:"DP13", name:"Decentral Projects Thirteen", opening:1101317.09,   inflow:0, capex:0,           opex:0,         closing:1101317.09,   runway:999, fy_runway:999, fy_closing:1101317.09,   status:"OKAY"     },
+    { code:"Dblyvoor", name:"Decentral Blyvoor",       opening:156032.44,    inflow:0, capex:0,           opex:0,         closing:156032.44,    runway:999, fy_runway:999, fy_closing:156032.44,    status:"OKAY"     },
+    { code:"DP180",name:"Decentral Projects 180",      opening:846336.41,    inflow:0, capex:0,           opex:0,         closing:846336.41,    runway:999, fy_runway:999, fy_closing:846336.41,    status:"OKAY"     },
+    { code:"MRA",  name:"Minimum Reserve Account",     opening:9418798.09,   inflow:0, capex:0,           opex:0,         closing:9418798.09,   runway:999, fy_runway:999, fy_closing:9418798.09,   status:"OKAY"     }
+  ],
+  chart_data: [
+    { date:"23 Feb 26", closing:358935604,  inflow:358935604,  capex:194334196,  opex:-344756856 },
+    { date:"02 Mar 26", closing:10287747,   inflow:10287747,   capex:-1392105,   opex:-19348816  },
+    { date:"09 Mar 26", closing:715218,     inflow:715218,     capex:-2338212,   opex:-3314006   },
+    { date:"16 Mar 26", closing:868017,     inflow:868017,     capex:-17672043,  opex:-18998086  },
+    { date:"23 Mar 26", closing:4120253,    inflow:4120253,    capex:-5210898,   opex:-14208404  },
+    { date:"30 Mar 26", closing:19308888,   inflow:19308888,   capex:14158137,   opex:-5335797   },
+    { date:"06 Apr 26", closing:1822515,    inflow:1822515,    capex:-9324755,   opex:-12638106  },
+    { date:"13 Apr 26", closing:29991857,   inflow:0,          capex:-952800,    opex:-952800    },
+    { date:"20 Apr 26", closing:15160523,   inflow:0,          capex:-5184911,   opex:-14831335  },
+    { date:"27 Apr 26", closing:12432584,   inflow:0,          capex:-1707939,   opex:-3107939   },
+    { date:"04 May 26", closing:8414166,    inflow:0,          capex:-2978417,   opex:-4018417   },
+    { date:"11 May 26", closing:8033046,    inflow:0,          capex:-381120,    opex:-381120    },
+    { date:"18 May 26", closing:6798895,    inflow:0,          capex:-1234151,   opex:-1234151   },
+    { date:"25 May 26", closing:5040560,    inflow:0,          capex:-1758335,   opex:-1758335   },
+    { date:"01 Jun 26", closing:-3956524,   inflow:0,          capex:-8997084,   opex:-8997084   }
+  ],
+  fy_chart: [
+    { date:"27 Apr 26", closing:12432584 },
+    { date:"04 May 26", closing:8414166  },
+    { date:"11 May 26", closing:8033046  },
+    { date:"18 May 26", closing:6798895  },
+    { date:"25 May 26", closing:5040560  },
+    { date:"01 Jun 26", closing:-3956524 },
+    { date:"08 Jun 26", closing:-3956524 },
+    { date:"15 Jun 26", closing:-3956524 },
+    { date:"22 Jun 26", closing:-3956524 },
+    { date:"29 Jun 26", closing:-4250689 },
+    { date:"06 Jul 26", closing:-7016248 },
+    { date:"13 Jul 26", closing:-7016248 },
+    { date:"20 Jul 26", closing:-7016248 },
+    { date:"27 Jul 26", closing:-7016248 },
+    { date:"03 Aug 26", closing:-7016248 },
+    { date:"10 Aug 26", closing:-7016248 },
+    { date:"17 Aug 26", closing:-7016248 },
+    { date:"24 Aug 26", closing:-7016248 },
+    { date:"31 Aug 26", closing:-7016248 },
+    { date:"07 Sep 26", closing:-7016248 },
+    { date:"14 Sep 26", closing:-7016248 },
+    { date:"21 Sep 26", closing:-7016248 },
+    { date:"28 Sep 26", closing:-7016248 },
+    { date:"05 Oct 26", closing:-8614415 },
+    { date:"12 Oct 26", closing:-9116875 },
+    { date:"19 Oct 26", closing:-9116875 },
+    { date:"26 Oct 26", closing:-9116875 },
+    { date:"02 Nov 26", closing:-9116875 },
+    { date:"09 Nov 26", closing:-9116875 },
+    { date:"16 Nov 26", closing:-9116875 },
+    { date:"23 Nov 26", closing:-9116875 },
+    { date:"30 Nov 26", closing:-11116875 },
+    { date:"07 Dec 26", closing:-11116875 },
+    { date:"14 Dec 26", closing:-11116875 },
+    { date:"21 Dec 26", closing:-11116875 },
+    { date:"28 Dec 26", closing:-11116875 },
+    { date:"04 Jan 27", closing:-11116875 },
+    { date:"11 Jan 27", closing:-11116875 },
+    { date:"18 Jan 27", closing:-11116875 },
+    { date:"25 Jan 27", closing:-11116875 },
+    { date:"01 Feb 27", closing:-12401060 },
+    { date:"08 Feb 27", closing:-12401060 },
+    { date:"15 Feb 27", closing:-12401060 },
+    { date:"22 Feb 27", closing:-12901060 }
+  ]
+};
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+function fmt(n, decimals=2) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const abs = Math.abs(n);
+  const formatted = abs.toLocaleString('en-ZA', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+  return (n < 0 ? '-' : '') + formatted;
+}
+
+function fmtShort(n) {
+  if (!n && n!==0) return '—';
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (abs >= 1e9) return sign + (abs/1e9).toFixed(1) + 'B';
+  if (abs >= 1e6) return sign + (abs/1e6).toFixed(2) + 'M';
+  if (abs >= 1e3) return sign + (abs/1e3).toFixed(1) + 'K';
+  return fmt(n);
+}
+
+function valClass(n) {
+  if (!n || n === 0) return 'val-neu';
+  return n > 0 ? 'val-pos' : 'val-neg';
+}
+
+function statusBadge(s) {
+  const cls = s.toLowerCase();
+  return `<span class="status-badge ${cls}"><span class="status-dot"></span>${s}</span>`;
+}
+
+function runwayBar(runway, status) {
+  const pct = Math.min((runway === 999 ? 100 : (runway / 20) * 100), 100);
+  const color = status === 'CRITICAL' ? '#E84040' : status === 'WARNING' ? '#F59E0B' : '#22C55E';
+  const label = runway >= 999 ? '∞' : runway.toFixed(1);
+  return `<div class="runway-bar-wrap">
+    <div class="runway-bar-bg"><div class="runway-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    <span style="font-size:12px;font-weight:600;color:${color}">${label}</span>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════════════════════════
+function switchTab(id) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════
+// BUILD ALERTS
+// ══════════════════════════════════════════════════════════
+function buildAlerts(data) {
+  const bar = document.getElementById('alertsBar');
+  const alerts = [];
+
+  // Group-level
+  if (data.group.closing < 0) {
+    alerts.push({ type:'critical', msg:`GROUP CRITICAL: Closing balance is negative — R ${fmt(data.group.closing)}` });
+  } else if (data.group.fy_closing < 0) {
+    alerts.push({ type:'critical', msg:`GROUP FY RISK: Expected FY closing balance is negative — R ${fmt(data.group.fy_closing)}` });
+  }
+
+  // Entity alerts
+  data.entities.forEach(e => {
+    if (e.status === 'CRITICAL') {
+      alerts.push({ type:'critical', msg:`${e.code} CRITICAL: ${e.name} — Closing Balance R ${fmt(e.closing)} | Runway: ${e.runway} weeks` });
+    } else if (e.status === 'WARNING') {
+      alerts.push({ type:'warning', msg:`${e.code} WARNING: ${e.name} — Runway ${e.runway} weeks. Review cash position.` });
+    }
+  });
+
+  bar.innerHTML = alerts.map(a =>
+    `<div class="alert-item ${a.type}"><div class="alert-dot"></div>${a.msg}</div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// BUILD MACRO TAB
+// ══════════════════════════════════════════════════════════
+function buildMacro(data) {
+  const g = data.group;
+  const kpis = [
+    { label:'Group Opening Balance', value: fmt(g.opening), cls: valClass(g.opening) },
+    { label:'This Week Inflows', value: fmt(g.inflow), cls: valClass(g.inflow) },
+    { label:'This Week Capex', value: fmt(g.capex), cls: valClass(g.capex) },
+    { label:'This Week Opex', value: fmt(g.opex), cls: valClass(g.opex) },
+    { label:'Group Closing Balance', value: fmt(g.closing), cls: valClass(g.closing) },
+    { label:'FY Expected Closing', value: fmt(g.fy_closing), cls: valClass(g.fy_closing) },
+    { label:'Weeks to FY End', value: data.weeks_remaining, cls: 'neutral' },
+    { label:'Total FY Capex Remaining', value: fmtShort(g.fy_capex), cls: valClass(g.fy_capex) },
+    { label:'Total FY Opex Remaining', value: fmtShort(g.fy_opex), cls: valClass(g.fy_opex) }
+  ];
+
+  document.getElementById('macroKpis').innerHTML = kpis.map(k =>
+    `<div class="kpi-card">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value ${k.cls}">${k.value}</div>
+    </div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// BUILD MICRO TAB
+// ══════════════════════════════════════════════════════════
+function buildMicro(data) {
+  const g = data.group;
+  const eff_closing = g.opening + g.inflow + g.capex + g.opex;
+  const kpis = [
+    { label:'Opening (Prev Close)', value: fmt(g.opening), cls: valClass(g.opening) },
+    { label:'Inflows This Week',    value: fmt(g.inflow),  cls: valClass(g.inflow) },
+    { label:'Capex This Week',      value: fmt(g.capex),   cls: valClass(g.capex) },
+    { label:'Opex This Week',       value: fmt(g.opex),    cls: valClass(g.opex) },
+    { label:'Expected Closing',     value: fmt(g.closing), cls: valClass(g.closing) }
+  ];
+
+  document.getElementById('microKpis').innerHTML = kpis.map(k =>
+    `<div class="kpi-card">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value ${k.cls}">${k.value}</div>
+    </div>`
+  ).join('');
+
+  document.getElementById('entityMiniCards').innerHTML = data.entities.map(e =>
+    `<div class="entity-mini-card ${e.status.toLowerCase()}">
+      <div class="entity-mini-top">
+        <div>
+          <span class="entity-code">${e.code}</span>
+          <span class="entity-name">${e.name}</span>
+        </div>
+        ${statusBadge(e.status)}
+      </div>
+      <div class="entity-mini-metrics">
+        <div class="entity-mini-metric">
+          <div class="entity-mini-metric-label">Opening</div>
+          <div class="entity-mini-metric-val ${valClass(e.opening)}">${fmtShort(e.opening)}</div>
+        </div>
+        <div class="entity-mini-metric">
+          <div class="entity-mini-metric-label">Closing</div>
+          <div class="entity-mini-metric-val ${valClass(e.closing)}">${fmtShort(e.closing)}</div>
+        </div>
+        <div class="entity-mini-metric">
+          <div class="entity-mini-metric-label">Capex</div>
+          <div class="entity-mini-metric-val ${valClass(e.capex)}">${fmtShort(e.capex)}</div>
+        </div>
+        <div class="entity-mini-metric">
+          <div class="entity-mini-metric-label">Runway</div>
+          <div class="entity-mini-metric-val" style="color:${e.status==='CRITICAL'?'#E84040':e.status==='WARNING'?'#F59E0B':'#22C55E'}">${e.runway>=999?'∞':e.runway+'w'}</div>
+        </div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// BUILD ENTITY TABLE
+// ══════════════════════════════════════════════════════════
+function buildEntityTable(data) {
+  document.getElementById('entityTableBody').innerHTML = data.entities.map(e =>
+    `<tr>
+      <td>
+        <span class="entity-code">${e.code}</span>
+        <span class="entity-name">${e.name}</span>
+      </td>
+      <td class="right ${valClass(e.opening)}">${fmt(e.opening)}</td>
+      <td class="right ${valClass(e.inflow)}">${fmt(e.inflow)}</td>
+      <td class="right ${valClass(e.capex)}">${fmt(e.capex)}</td>
+      <td class="right ${valClass(e.opex)}">${fmt(e.opex)}</td>
+      <td class="right ${valClass(e.closing)}">${fmt(e.closing)}</td>
+      <td class="right">${runwayBar(e.runway, e.status)}</td>
+      <td class="right ${valClass(e.fy_closing)}">${fmt(e.fy_closing)}</td>
+      <td class="right">${e.fy_runway >= 999 ? '<span style="color:#22C55E">∞</span>' : '<span style="color:'+(e.fy_runway<=1?'#E84040':e.fy_runway<=5?'#F59E0B':'#22C55E')+'">'+e.fy_runway+'w</span>'}</td>
+      <td>${statusBadge(e.status)}</td>
+    </tr>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// CHARTS
+// ══════════════════════════════════════════════════════════
+const CHART_DEFAULTS = {
+  animation: { duration: 800, easing: 'easeInOutQuart' },
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { labels: { color: '#8391A3', font: { family: 'Inter', size: 11 }, boxWidth: 10 } },
+    tooltip: {
+      backgroundColor: '#1C2533',
+      borderColor: 'rgba(131,145,163,0.3)',
+      borderWidth: 1,
+      titleColor: '#FBAE19',
+      bodyColor: '#DCE1E8',
+      padding: 10,
+      callbacks: {
+        label: ctx => ' ' + fmtShort(ctx.raw)
+      }
+    }
+  },
+  scales: {
+    x: { grid: { color: 'rgba(131,145,163,0.08)' }, ticks: { color: '#8391A3', font: { size: 10 }, maxRotation: 45 } },
+    y: { grid: { color: 'rgba(131,145,163,0.08)' }, ticks: { color: '#8391A3', font: { size: 10 }, callback: v => fmtShort(v) } }
+  }
+};
+
+function buildCharts(data) {
+  // FY Forecast line chart
+  const fyCtx = document.getElementById('chartFY').getContext('2d');
+  const fyLabels = data.fy_chart.map(d => d.date);
+  const fyVals   = data.fy_chart.map(d => d.closing);
+
+  // Gradient fill
+  const fyGrad = fyCtx.createLinearGradient(0, 0, 0, 220);
+  fyGrad.addColorStop(0, 'rgba(251,174,25,0.25)');
+  fyGrad.addColorStop(1, 'rgba(251,174,25,0.02)');
+
+  new Chart(fyCtx, {
+    type: 'line',
+    data: {
+      labels: fyLabels,
+      datasets: [{
+        label: 'Group Closing Balance',
+        data: fyVals,
+        borderColor: '#FBAE19',
+        borderWidth: 2,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+        fill: true,
+        backgroundColor: fyGrad,
+        tension: 0.3
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: {
+        ...CHART_DEFAULTS.plugins,
+        annotation: undefined
+      },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, ticks: { ...CHART_DEFAULTS.scales.x.ticks, maxTicksLimit: 12 } },
+        y: { ...CHART_DEFAULTS.scales.y,
+          ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+
+  // Bar chart - last weeks movement
+  const barCtx = document.getElementById('chartBar').getContext('2d');
+  const barData = data.chart_data.slice(-12);
+  new Chart(barCtx, {
+    type: 'bar',
+    data: {
+      labels: barData.map(d => d.date),
+      datasets: [
+        { label:'Closing Balance', data: barData.map(d => d.closing),
+          backgroundColor: barData.map(d => d.closing >= 0 ? 'rgba(251,174,25,0.7)' : 'rgba(232,64,64,0.7)'),
+          borderRadius: 3 }
+      ]
+    },
+    options: { ...CHART_DEFAULTS }
+  });
+
+  // Stacked bar - inflow vs outflow
+  const flowCtx = document.getElementById('chartFlow').getContext('2d');
+  const flowData = data.chart_data.slice(-12);
+  new Chart(flowCtx, {
+    type: 'bar',
+    data: {
+      labels: flowData.map(d => d.date),
+      datasets: [
+        { label:'Inflow',  data: flowData.map(d => d.inflow > 0 ? d.inflow : 0), backgroundColor:'rgba(34,197,94,0.7)',  borderRadius:3 },
+        { label:'Capex',   data: flowData.map(d => d.capex < 0 ? d.capex : 0),   backgroundColor:'rgba(232,64,64,0.7)',   borderRadius:3 },
+        { label:'Opex',    data: flowData.map(d => d.opex < 0 ? d.opex : 0 ),    backgroundColor:'rgba(245,158,11,0.65)', borderRadius:3 }
+      ]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: {
+        ...CHART_DEFAULTS.scales,
+        x: { ...CHART_DEFAULTS.scales.x, stacked: true },
+        y: { ...CHART_DEFAULTS.scales.y, stacked: true, ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => fmtShort(v) } }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// SUPABASE CONFIG
+// ══════════════════════════════════════════════════════════
+function saveConfig() {
+  const url = document.getElementById('sbUrl').value.trim();
+  const key = document.getElementById('sbKey').value.trim();
+  if (!url || !key) { showToast('Please enter both URL and Anon Key'); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  showToast('✓ Supabase configuration saved');
+}
+
+function loadConfig() {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  if (url) document.getElementById('sbUrl').value = url;
+  if (key) document.getElementById('sbKey').value = key;
+}
+
+// ══════════════════════════════════════════════════════════
+// EXCEL UPLOAD & PARSE
+// ══════════════════════════════════════════════════════════
+function dragOver(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('drag-over'); }
+function dragLeave(e) { document.getElementById('uploadZone').classList.remove('drag-over'); }
+function dropFile(e)  {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function handleFile(e) { processFile(e.target.files[0]); }
+
+function showProgress() {
+  const p = document.getElementById('progressBar');
+  p.style.display = 'block';
+  p.querySelector('.progress-fill').style.animation = 'progress-anim 1.5s ease forwards';
+}
+
+function showStatus(type, msg) {
+  const el = document.getElementById('uploadStatus');
+  el.className = 'upload-status ' + type;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function processFile(file) {
+  if (!file) return;
+  if (!file.name.match(/\.(xlsx|xls)$/i)) {
+    showStatus('error', '✗ Please upload a valid Excel file (.xlsx or .xls)');
+    return;
+  }
+
+  showProgress();
+  showStatus('', '');
+
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array', cellDates: true });
+
+      // Find the cashflow sheet
+      const sheetName = wb.SheetNames.find(n =>
+        n.toLowerCase().includes('cashflow') || n.toLowerCase().includes('cash flow')
+      ) || wb.SheetNames[0];
+
+      const ws = wb.Sheets[sheetName];
+      const parsed = parseWorksheet(ws);
+
+      if (parsed.error) {
+        showStatus('error', '✗ Parse error: ' + parsed.error);
+        return;
+      }
+
+      // Update dashboard with new data
+      updateDashboard(parsed);
+
+      // Upload to Supabase if configured
+      const sbUrl = localStorage.getItem('sb_url');
+      const sbKey = localStorage.getItem('sb_key');
+
+      if (sbUrl && sbKey) {
+        await uploadToSupabase(file, parsed, sbUrl, sbKey);
+      } else {
+        showStatus('success', `✓ File "${file.name}" parsed successfully. Dashboard updated with live data. (Configure Supabase to persist data)`);
+      }
+
+    } catch (err) {
+      showStatus('error', '✗ Failed to parse file: ' + err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseWorksheet(ws) {
+  try {
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    const maxRow = range.e.r;
+    const maxCol = range.e.c;
+
+    // Read row 3 (index 2) for date headers
+    const dateColMap = {};
+    for (let c = 0; c <= maxCol; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: 2, c })];
+      if (cell && cell.v) {
+        let dt = null;
+        if (cell.t === 'd' && cell.v instanceof Date) {
+          dt = cell.v;
+        } else if (cell.t === 'n') {
+          dt = XLSX.SSF.parse_date_code(cell.v);
+          if (dt) dt = new Date(dt.y, dt.m-1, dt.d);
+        }
+        if (dt && !isNaN(dt)) dateColMap[c] = dt;
+      }
+    }
+
+    const sortedDateCols = Object.keys(dateColMap).map(Number).sort((a,b) => a-b);
+    if (sortedDateCols.length === 0) return { error: 'No date headers found in row 3' };
+
+    const today = new Date();
+    const dayOfWeek = today.getDay();
+    const daysToFriday = (5 - dayOfWeek + 7) % 7 || 7;
+    const nextFriday = new Date(today);
+    nextFriday.setDate(today.getDate() + daysToFriday);
+
+    let currentColIdx = null;
+    for (const c of sortedDateCols) {
+      if (dateColMap[c] >= nextFriday) { currentColIdx = c; break; }
+    }
+    if (!currentColIdx) currentColIdx = sortedDateCols[sortedDateCols.length - 1];
+
+    const prevColIdx = sortedDateCols[sortedDateCols.indexOf(currentColIdx) - 1] || currentColIdx;
+
+    const fyEnd = new Date(2027, 1, 28);
+    let fyEndCol = currentColIdx;
+    for (const c of sortedDateCols) {
+      if (dateColMap[c] <= fyEnd) fyEndCol = c;
+    }
+    const weeksRemaining = sortedDateCols.indexOf(fyEndCol) - sortedDateCols.indexOf(currentColIdx) + 1;
+
+    // Helper to read cell value
+    const getVal = (r, c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (!cell || cell.v === null || cell.v === undefined) return 0;
+      if (typeof cell.v === 'number') return cell.v;
+      return 0;
+    };
+
+    const getStr = (r, c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      return cell ? String(cell.v || '').trim() : '';
+    };
+
+    // Sum a column across a row range
+    const sumCol = (startRow, endRow, col) => {
+      let t = 0;
+      for (let r = startRow; r <= endRow; r++) t += getVal(r, col);
+      return t;
+    };
+
+    // Row indices are 0-based in SheetJS
+    const INFLOW_START = 26;  // row 27
+    const INFLOW_END   = 96;  // row 97
+    const CAPEX_START  = 98;  // row 99
+    const CAPEX_END    = 191; // row 192
+    const OPEX_START   = 195; // row 196
+    const OPEX_END     = 259; // row 260
+    const CLOSING_ROW  = 298; // row 299
+    const ENTITY_START = 283; // row 284
+    const ENTITY_END   = 296; // row 297
+
+    // Group KPIs
+    const groupOpening  = getVal(CLOSING_ROW, prevColIdx);
+    const groupInflow   = sumCol(INFLOW_START, INFLOW_END, currentColIdx);
+    const groupCapex    = sumCol(CAPEX_START,  CAPEX_END,  currentColIdx);
+    const groupOpex     = sumCol(OPEX_START,   OPEX_END,   currentColIdx);
+    const groupClosing  = getVal(CLOSING_ROW, currentColIdx);
+    const groupFyClosing= getVal(CLOSING_ROW, fyEndCol);
+
+    let fyInflow = 0, fyCapex = 0, fyOpex = 0;
+    for (const c of sortedDateCols) {
+      const ci = sortedDateCols.indexOf(c);
+      const curI= sortedDateCols.indexOf(currentColIdx);
+      const fyI = sortedDateCols.indexOf(fyEndCol);
+      if (ci >= curI && ci <= fyI) {
+        fyInflow += sumCol(INFLOW_START, INFLOW_END, c);
+        fyCapex  += sumCol(CAPEX_START, CAPEX_END, c);
+        fyOpex   += sumCol(OPEX_START, OPEX_END, c);
+      }
+    }
+
+    // Entity data
+    const entities = [];
+    for (let r = ENTITY_START; r <= ENTITY_END; r++) {
+      const code = getStr(r, 2);
+      const name = getStr(r, 3);
+      if (!code || code === '0') continue;
+
+      const closing  = getVal(r, currentColIdx);
+      const opening  = getVal(r, prevColIdx);
+      const fyClose  = getVal(r, fyEndCol);
+
+      let inflow = 0, capex = 0, opex = 0;
+      for (let dr = INFLOW_START; dr <= INFLOW_END; dr++) {
+        if (getStr(dr, 2) === code) inflow += getVal(dr, currentColIdx);
+      }
+      for (let dr = CAPEX_START; dr <= CAPEX_END; dr++) {
+        if (getStr(dr, 2) === code) capex += getVal(dr, currentColIdx);
+      }
+      for (let dr = OPEX_START; dr <= OPEX_END; dr++) {
+        if (getStr(dr, 2) === code) opex += getVal(dr, currentColIdx);
+      }
+
+      const totalOut = Math.abs(capex) + Math.abs(opex);
+      const runway = closing <= 0 ? 0 : (totalOut > 0 ? closing / totalOut : 999);
+
+      // FY runway
+      let fyTotalOut = 0;
+      for (const c of sortedDateCols) {
+        const ci = sortedDateCols.indexOf(c);
+        const curI = sortedDateCols.indexOf(currentColIdx);
+        const fyI  = sortedDateCols.indexOf(fyEndCol);
+        if (ci >= curI && ci <= fyI) {
+          for (let dr = CAPEX_START; dr <= CAPEX_END; dr++) {
+            if (getStr(dr, 2) === code) fyTotalOut += Math.abs(getVal(dr, c));
+          }
+          for (let dr = OPEX_START; dr <= OPEX_END; dr++) {
+            if (getStr(dr, 2) === code) fyTotalOut += Math.abs(getVal(dr, c));
+          }
+        }
+      }
+      const avgBurn  = fyTotalOut / Math.max(weeksRemaining, 1);
+      const fyRunway = fyClose <= 0 ? 0 : (avgBurn > 0 ? fyClose / avgBurn : 999);
+
+      const status = runway <= 1 ? 'CRITICAL' : runway <= 5 ? 'WARNING' : 'OKAY';
+
+      entities.push({
+        code, name,
+        opening: Math.round(opening*100)/100,
+        inflow:  Math.round(inflow*100)/100,
+        capex:   Math.round(capex*100)/100,
+        opex:    Math.round(opex*100)/100,
+        closing: Math.round(closing*100)/100,
+        fy_closing: Math.round(fyClose*100)/100,
+        runway:  Math.round(Math.min(runway, 999)*10)/10,
+        fy_runway: Math.round(Math.min(fyRunway, 999)*10)/10,
+        status
+      });
+    }
+
+    entities.sort((a,b) => a.runway - b.runway);
+
+    // Chart data
+    const chartRange = sortedDateCols.slice(Math.max(0, sortedDateCols.indexOf(currentColIdx)-14), sortedDateCols.indexOf(currentColIdx)+2);
+    const chart_data = chartRange.map(c => ({
+      date: new Date(dateColMap[c]).toLocaleDateString('en-ZA', {day:'2-digit', month:'short', year:'2-digit'}),
+      closing: Math.round(getVal(CLOSING_ROW, c)),
+      inflow:  Math.round(sumCol(INFLOW_START, INFLOW_END, c)),
+      capex:   Math.round(sumCol(CAPEX_START, CAPEX_END, c)),
+      opex:    Math.round(sumCol(OPEX_START, OPEX_END, c))
+    }));
+
+    const fyChartCols = sortedDateCols.slice(sortedDateCols.indexOf(currentColIdx), sortedDateCols.indexOf(fyEndCol)+1);
+    const fy_chart = fyChartCols.map(c => ({
+      date: new Date(dateColMap[c]).toLocaleDateString('en-ZA', {day:'2-digit', month:'short', year:'2-digit'}),
+      closing: Math.round(getVal(CLOSING_ROW, c))
+    }));
+
+    return {
+      current_week: dateColMap[currentColIdx].toLocaleDateString('en-ZA', {day:'2-digit', month:'short', year:'numeric'}),
+      fy_end: dateColMap[fyEndCol].toLocaleDateString('en-ZA', {day:'2-digit', month:'short', year:'numeric'}),
+      weeks_remaining: weeksRemaining,
+      group: {
+        opening:    Math.round(groupOpening*100)/100,
+        inflow:     Math.round(groupInflow*100)/100,
+        capex:      Math.round(groupCapex*100)/100,
+        opex:       Math.round(groupOpex*100)/100,
+        closing:    Math.round(groupClosing*100)/100,
+        fy_closing: Math.round(groupFyClosing*100)/100,
+        fy_inflow:  Math.round(fyInflow*100)/100,
+        fy_capex:   Math.round(fyCapex*100)/100,
+        fy_opex:    Math.round(fyOpex*100)/100
+      },
+      entities, chart_data, fy_chart
+    };
+  } catch(e) {
+    return { error: e.message };
+  }
+}
+
+function updateDashboard(data) {
+  // Destroy old charts
+  Chart.instances && Object.values(Chart.instances).forEach(c => c.destroy && c.destroy());
+  Chart.getChart && ['chartFY','chartBar','chartFlow'].forEach(id => {
+    const c = Chart.getChart(id);
+    if (c) c.destroy();
+  });
+
+  document.getElementById('weekBadge').textContent = 'W/E ' + data.current_week;
+  buildAlerts(data);
+  buildMacro(data);
+  buildMicro(data);
+  buildEntityTable(data);
+  buildCharts(data);
+  showToast('✓ Dashboard updated from uploaded file');
+}
+
+// ══════════════════════════════════════════════════════════
+// SUPABASE UPLOAD
+// ══════════════════════════════════════════════════════════
+async function uploadToSupabase(file, parsedData, sbUrl, sbKey) {
+  try {
+    const headers = {
+      'apikey': sbKey,
+      'Authorization': 'Bearer ' + sbKey,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+
+    // 1. Upload file to storage
+    const storagePath = `cashflow-files/${Date.now()}_${file.name}`;
+    const storageHeaders = { 'apikey': sbKey, 'Authorization': 'Bearer ' + sbKey };
+    const storageRes = await fetch(`${sbUrl}/storage/v1/object/${storagePath}`, {
+      method: 'POST',
+      headers: { ...storageHeaders, 'Content-Type': file.type || 'application/octet-stream' },
+      body: file
+    });
+
+    // 2. Insert upload record
+    const uploadRes = await fetch(`${sbUrl}/rest/v1/cashflow_uploads`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        filename: file.name,
+        current_week: parsedData.current_week,
+        fy_end_date: parsedData.fy_end,
+        storage_path: storagePath
+      })
+    });
+    const uploadData = await uploadRes.json();
+    const uploadId = uploadData[0]?.id;
+
+    if (!uploadId) throw new Error('Failed to create upload record');
+
+    // 3. Insert KPIs
+    await fetch(`${sbUrl}/rest/v1/cashflow_kpis`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        upload_id: uploadId,
+        week_date: parsedData.current_week,
+        ...parsedData.group,
+        weeks_remaining: parsedData.weeks_remaining
+      })
+    });
+
+    // 4. Insert entities
+    const entityRecords = parsedData.entities.map(e => ({
+      upload_id: uploadId,
+      week_date: parsedData.current_week,
+      entity_code: e.code,
+      entity_name: e.name,
+      opening: e.opening,
+      inflow: e.inflow,
+      capex: e.capex,
+      opex: e.opex,
+      closing: e.closing,
+      fy_closing: e.fy_closing,
+      runway_weeks: e.runway,
+      fy_runway: e.fy_runway,
+      status: e.status
+    }));
+
+    await fetch(`${sbUrl}/rest/v1/cashflow_entities`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(entityRecords)
+    });
+
+    // 5. Insert weekly chart data
+    const weeklyRecords = parsedData.chart_data.map(d => ({
+      upload_id: uploadId,
+      week_date: d.date,
+      group_closing: d.closing,
+      group_inflow: d.inflow,
+      group_capex: d.capex,
+      group_opex: d.opex
+    }));
+
+    await fetch(`${sbUrl}/rest/v1/cashflow_weekly`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(weeklyRecords)
+    });
+
+    showStatus('success', `✓ File "${file.name}" uploaded to Supabase and dashboard updated successfully`);
+
+  } catch (err) {
+    showStatus('error', `✗ Supabase upload failed: ${err.message}. Dashboard was still updated locally.`);
+    console.error('Supabase error:', err);
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function copySQL() {
+  const sql = document.getElementById('sqlBox').textContent;
+  navigator.clipboard.writeText(sql).then(() => showToast('✓ SQL copied to clipboard'));
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  loadConfig();
+  document.getElementById('weekBadge').textContent = 'W/E ' + DASHBOARD_DATA.current_week;
+  buildAlerts(DASHBOARD_DATA);
+  buildMacro(DASHBOARD_DATA);
+  buildMicro(DASHBOARD_DATA);
+  buildEntityTable(DASHBOARD_DATA);
+  buildCharts(DASHBOARD_DATA);
+});
+</script>
+</body>
+</html>
